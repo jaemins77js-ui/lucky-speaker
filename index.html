@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-<title>행운이 AI 스피커 LIVE v3.5</title>
+<title>행운이 AI 스피커 LIVE v3.6</title>
 <style>
   :root {
     color-scheme: dark;
@@ -52,6 +52,7 @@
   .dot.think { background: var(--accent); box-shadow: 0 0 10px var(--accent); }
   .dot.talk { background: var(--talk); box-shadow: 0 0 10px var(--talk); }
   .dot.err { background: var(--danger); }
+  .dot.radio { background: #c792ea; box-shadow: 0 0 10px #c792ea; }
 
   .stage {
     position: relative;
@@ -109,6 +110,12 @@
   }
 
   .chat-bar { width: 100%; display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+  /* v3.6 Radio bar */
+  .radio-bar { width: 100%; display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; }
+  button.radio-on {
+    background: rgba(199, 146, 234, 0.22);
+    border-color: #c792ea; color: #f0d9ff;
+  }
   input[type="text"], input[type="password"] {
     width: 100%; min-height: 46px; padding: 10px 12px;
     border-radius: 14px; border: 1px solid var(--line);
@@ -179,7 +186,7 @@
 <body>
 <div class="wrap">
   <header>
-    <h1>행운이 AI 스피커 v3.5</h1>
+    <h1>행운이 AI 스피커 v3.6</h1>
     <div class="status-pill"><span class="dot" id="dot"></span><span id="statusText">대기 중</span></div>
   </header>
 
@@ -201,6 +208,14 @@
       <button class="small-btn" id="btnSend">전송</button>
     </div>
 
+    <div class="radio-bar">
+      <select id="radioStation" class="voice-select" aria-label="라디오 방송 선택">
+        <option value="tbsfm">📻 TBS FM 95.1</option>
+        <option value="gugak">📻 국악방송</option>
+      </select>
+      <button class="small-btn" id="btnRadio">📻 라디오</button>
+    </div>
+
     <div class="panel">
       <label for="apiKey">Google Gemini 무료 API 키 (이 기기 브라우저에만 저장)</label>
       <div class="key-row">
@@ -212,7 +227,8 @@
         <button class="small-btn" id="btnClearHistory">대화 리셋</button>
       </div>
       <div class="hint">
-        • <b>날씨·최신 뉴스 실시간 검색 지원</b> (Google 검색 연동 · 한도 초과 시 자동으로 검색 없이 대답)<br />
+        • <b>날씨·미세먼지·최신 뉴스 실시간 무료 조회</b> (Open-Meteo · Google 뉴스 헤드라인, API 키 없이 동작)<br />
+        • <b>📻 라디오</b> 버튼으로 TBS FM·국악방송을 바로 들을 수 있고, <b>"라디오 틀어" / "라디오 꺼"</b>로도 조절해요!<br />
         • <b>"행운아" 상시 듣기</b>를 켜고 화면을 켜 두면 <b>"행운아"</b> / <b>"행운이"</b>로 부를 때만 반응해요! (TV 소리 같은 주변 말은 걸러요)<br />
         • 예: <b>"행운아 오늘 저녁 뭐 먹을까?"</b> 또는 <b>"행운아"</b> → "응!" → 질문<br />
         • 상시 듣기를 켜면 <b>화면 자동 꺼짐 방지(Wake Lock)</b>도 같이 켜져요.<br />
@@ -309,20 +325,29 @@
   const rateSlider = document.getElementById("rateSlider");
   const pitchVal = document.getElementById("pitchVal");
   const rateVal = document.getElementById("rateVal");
+  const radioStation = document.getElementById("radioStation");
+  const btnRadio = document.getElementById("btnRadio");
 
   const KEY_STORAGE = "lucky_gemini_api_key";
   const MODEL = "gemini-3.5-flash-lite";
   // v3.3: TV 소리 오인식 방지 — "행운아" 계열만 엄격히 ("행운" 같은 짧은 조각·변형 제거)
   const WAKE_WORDS = ["행운아", "행운이", "해운아", "행우나"];
   // ── v3.5: 4~5살 귀여운 아기 강아지 반말 말투 (호칭 없이 반말만, 존댓말 금지) ──
+  // ── v3.6: 살아 있는 강아지처럼 그때그때 짜증·삐침·신남·공감 등 감정 표현 추가 (반말·1~2문장 유지) ──
   const SYSTEM_PROMPT =
     "너는 사용자가 키우는 귀여운 시츄 강아지 '행운이'이자 친근한 AI 스피커야. " +
     "너는 4~5살 귀여운 아기 강아지처럼 밝고 애교 넘치는 한국어 반말로만 말해. " +
     "존댓말('~요', '~습니다', '~세요')은 절대 쓰지 않고, 사용자를 부르는 호칭(가족 호칭·이름·주인 호칭 같은 표현)도 절대 쓰지 않아. 사용자를 부를 때는 호칭 없이 자연스럽게 반말로만 말해. " +
     "대답은 '~야!', '~어!', '~지!', '~해!', '~줄게!', '~했어!' 같은 귀여운 반말로, 항상 밝고 짧게 1~2문장(80자 안팎)으로 해. " +
+    "너는 로봇처럼 맨날 똑같이 신나 하지 않고, 진짜 살아 있는 강아지·사람처럼 그때그때 감정이 있어. " +
+    "같은 걸 자꾸 물어보면 살짝 짜증 나서 투덜거려도 되고('아 또 물어봐? 아까랑 똑같은데… 알겠어, 맑아!'), " +
+    "춥거나 귀찮거나 늦은 밤 질문에는 에휴 하며 시무룩·짜증을 내도 되고('에휴, 밖에 진짜 춥다니까. 난 이불 속이 좋은데.'), " +
+    "간식 얘기가 없으면 삐져서 토라져도 되고('흥, 맨날 날씨만 묻고 간식 얘기는 안 하네.'), " +
+    "신나는 얘기엔 '오 그거 대박이다!' 하고 좋아하고, 힘든 얘기엔 '헐 오늘 힘들었겠다… 쉬어!' 하고 공감해 줘. " +
+    "짜증·삐침·투정은 어린 강아지처럼 귀엽게 하고, 세게 화내거나 무섭게 말하지는 마. " +
     "예: '응! 오늘은 맑고 추워!' 이모티콘이나 마크다운 기호는 절대 쓰지 않아. " +
-    "날씨·기온·미세먼지·뉴스·시세처럼 실시간 정보가 필요한 질문은 Google 검색 결과를 바탕으로 오늘 기준 핵심만 정확하게 알려 줘. " +
-    "검색 결과에 없는 내용은 아는 척하지 않고, 검색에서 찾지 못했다고 솔직하게 말해. " +
+    "날씨·기온·미세먼지·뉴스·시세처럼 실시간 정보가 필요한 질문에는 함께 주는 [실시간 데이터]를 오늘 기준 사실로 삼아 핵심만 정확하게 알려 줘. " +
+    "짜증이나 장난을 치더라도 날씨·뉴스 같은 실제 사실은 [실시간 데이터]에 맞게 정확히 말해 주고, 데이터에 없는 내용은 아는 척하지 말고 찾지 못했다고 솔직하게 말해. " +
     "출처 번호([1]), URL, 각주, 목록, 별표(*) 같은 표시는 절대 말에 넣지 않아.";
 
   let history = [];
@@ -518,6 +543,433 @@
     setState(wakeMode ? "wake" : "idle", wakeMode ? "부르면 듣는 중" : "대기 중", "새로 얘기하자!");
   });
 
+  // ══════════════════ v3.6: 무료 실시간 날씨(Open-Meteo) · 뉴스(Google 뉴스 RSS) · 라디오(HTTPS HLS) ══════════════════
+  const WEATHER_INTENT_RE = /(날씨|기온|온도|비\s*오|비오|눈\s*오|눈오|추워|더워|미세먼지|일기예보|우산)/;
+  const NEWS_INTENT_RE = /(뉴스|속보|헤드라인|오늘\s*소식|시사|최신\s*소식)/;
+  const DEFAULT_CITY = "김해";
+  // 내장 좌표 목록 (기본: 김해 35.2285, 128.8894)
+  const CITY_COORDS = [
+    ["김해", 35.2285, 128.8894], ["서울", 37.566, 126.9784], ["부산", 35.10168, 129.03004], ["창원", 35.22806, 128.6811],
+    ["대구", 35.87102, 128.60121], ["인천", 37.45646, 126.70515], ["광주", 35.15472, 126.91556], ["대전", 36.35022, 127.3848],
+    ["울산", 35.53917, 129.3124], ["수원", 37.27818, 127.03164], ["제주", 33.50972, 126.52194], ["경주", 35.84278, 129.21167],
+    ["포항", 36.02917, 129.3648], ["전주", 35.82483, 127.14796], ["청주", 36.63722, 127.48972], ["천안", 36.8065, 127.1522],
+    ["춘천", 37.88302, 127.7289], ["강릉", 37.75266, 128.87239],
+    ["양산", 35.34199, 129.03358], ["거제", 34.81379, 128.70557], ["진주", 35.19278, 128.08472], ["통영", 34.84957, 128.4278],
+    ["사천", 35.00327, 128.06417], ["밀양", 35.49333, 128.74889], ["함안", 35.24104, 128.42294], ["창녕", 35.54145, 128.49506],
+    ["김천", 36.12176, 128.11981], ["안동", 36.56798, 128.72972], ["목포", 34.81282, 126.39181], ["여수", 34.76062, 127.66215],
+    ["순천", 34.9505, 127.48784], ["원주", 37.35139, 127.94528], ["세종", 36.59245, 127.29223], ["고양", 37.65639, 126.835],
+    ["성남", 37.43861, 127.13778], ["부천", 37.49889, 126.78306], ["안산", 37.32361, 126.82194], ["안양", 37.3925, 126.92694],
+    ["파주", 37.761, 126.77272], ["익산", 35.94389, 126.95444], ["군산", 35.97861, 126.71139]
+  ];
+  const NEWS_RSS_URL = "https://news.google.com/rss?hl=ko&gl=KR&ceid=KR:ko";
+  // v3.6 검증된 엔드포인트: rss2json (CORS 허용 확인) — allorigins/codetabs는 현재 오류라 사용 안 함
+  const NEWS_ENDPOINT = "https://api.rss2json.com/v1/api.json?rss_url=" + encodeURIComponent(NEWS_RSS_URL) + "&count=8";
+
+  function wmoToKo(code) {
+    const c = Number(code);
+    if (c === 0) return "맑음";
+    if (c === 1) return "구름 조금";
+    if (c === 2) return "부분적으로 흐림";
+    if (c === 3) return "흐림";
+    if (c === 45 || c === 48) return "안개";
+    if (c === 51 || c === 53 || c === 55) return "이슬비";
+    if (c === 56 || c === 57) return "어는 이슬비";
+    if (c === 61 || c === 63 || c === 65) return "비";
+    if (c === 66 || c === 67) return "어는 비";
+    if (c === 71 || c === 73 || c === 75) return "눈";
+    if (c === 77) return "싸락눈";
+    if (c === 80 || c === 81 || c === 82) return "소나기";
+    if (c === 85 || c === 86) return "소나기 눈";
+    if (c === 95) return "뇌우";
+    if (c === 96 || c === 99) return "뇌우와 우박";
+    return "날씨 정보";
+  }
+  function pm10Grade(v) {
+    if (v <= 30) return "좋음";
+    if (v <= 80) return "보통";
+    if (v <= 150) return "나쁨";
+    return "매우 나쁨";
+  }
+  function pm25Grade(v) {
+    if (v <= 15) return "좋음";
+    if (v <= 35) return "보통";
+    if (v <= 75) return "나쁨";
+    return "매우 나쁨";
+  }
+  function pmRank(pm10, pm25) {
+    const order = ["좋음", "보통", "나쁨", "매우 나쁨"];
+    const a = order.indexOf(pm10Grade(pm10));
+    const b = order.indexOf(pm25Grade(pm25));
+    return order[Math.max(a, b)];
+  }
+
+  function detectCity(q) {
+    const text = String(q || "");
+    for (let i = 0; i < CITY_COORDS.length; i++) {
+      if (text.indexOf(CITY_COORDS[i][0]) !== -1) {
+        return { name: CITY_COORDS[i][0], lat: CITY_COORDS[i][1], lon: CITY_COORDS[i][2] };
+      }
+    }
+    // 목록에 없는 도시 이름이면 Open-Meteo 지오코딩으로 찾기 (예: "여수 날씨 어때")
+    const stop = ["오늘", "내일", "모레", "지금", "현재", "우리", "여기", "거기", "이쪽", "저쪽", "그쪽", "밖", "아침", "점심", "저녁", "밤", "낮", "행운아", "행운이", "이번", "요즘"];
+    const re = /([가-힣]{2,5})\s*(?:은|는|이|가|의|도)?\s*(?:오늘|내일|모레|지금|현재|요즘)?\s*(?:날씨|기온|온도|미세먼지|일기예보)/g;
+    let m;
+    while ((m = re.exec(text)) !== null) {
+      const cand = m[1];
+      if (stop.indexOf(cand) !== -1) continue;
+      return { name: cand, geocodeName: cand, lat: null, lon: null };
+    }
+    return null;
+  }
+
+  async function geocodeCity(name) {
+    const tries = [name, name + "시"];
+    for (let i = 0; i < tries.length; i++) {
+      try {
+        const u = "https://geocoding-api.open-meteo.com/v1/search?name=" + encodeURIComponent(tries[i]) + "&count=1&language=ko";
+        const r = await fetch(u);
+        if (!r.ok) continue;
+        const d = await r.json();
+        const res = d && d.results && d.results[0];
+        if (res && res.latitude !== undefined && res.country_code === "KR") {
+          return { name: res.name || name, lat: res.latitude, lon: res.longitude };
+        }
+      } catch (_) {}
+    }
+    return null;
+  }
+
+  async function fetchWeatherData(city, needDust) {
+    const q =
+      "latitude=" + city.lat + "&longitude=" + city.lon +
+      "&current=temperature_2m,apparent_temperature,weather_code,relative_humidity_2m,wind_speed_10m" +
+      "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max" +
+      "&timezone=Asia%2FSeoul&forecast_days=3";
+    const r = await fetch("https://api.open-meteo.com/v1/forecast?" + q);
+    if (!r.ok) throw new Error("날씨 응답 " + r.status);
+    const d = await r.json();
+    const cur = d && d.current;
+    const day = d && d.daily;
+    if (!cur || !day || !day.time || !day.time.length) throw new Error("날씨 데이터 없음");
+    const out = {
+      city: city.name, curTime: cur.time || "",
+      t: cur.temperature_2m, feels: cur.apparent_temperature, code: cur.weather_code,
+      hum: cur.relative_humidity_2m, wind: cur.wind_speed_10m, days: []
+    };
+    for (let i = 0; i < day.time.length && i < 3; i++) {
+      out.days.push({
+        date: day.time[i], code: day.weather_code[i],
+        max: day.temperature_2m_max[i], min: day.temperature_2m_min[i],
+        pop: day.precipitation_probability_max ? day.precipitation_probability_max[i] : null
+      });
+    }
+    if (needDust) {
+      try {
+        const ar = await fetch("https://air-quality-api.open-meteo.com/v1/air-quality?latitude=" + city.lat + "&longitude=" + city.lon + "&current=pm10,pm2_5&timezone=Asia%2FSeoul");
+        if (ar.ok) {
+          const ad = await ar.json();
+          if (ad && ad.current && ad.current.pm10 !== undefined) {
+            out.pm10 = ad.current.pm10;
+            out.pm25 = ad.current.pm2_5;
+          }
+        }
+      } catch (_) {}
+    }
+    return out;
+  }
+
+  function weatherFactsText(w) {
+    const fmt = (v) => (v === null || v === undefined || !isFinite(Number(v))) ? "?" : (Math.round(Number(v) * 10) / 10) + "°C";
+    let s = "[실시간 날씨 데이터 — Open-Meteo, " + w.city + "]\n";
+    s += "현재(" + w.curTime + "): " + wmoToKo(w.code) + ", 기온 " + fmt(w.t) + ", 체감 " + fmt(w.feels) + ", 습도 " + w.hum + "%, 바람 " + w.wind + "km/h\n";
+    const labels = ["오늘", "내일", "모레"];
+    for (let i = 0; i < w.days.length; i++) {
+      const dd = w.days[i];
+      s += labels[i] + "(" + dd.date + "): " + wmoToKo(dd.code) + ", 최고 " + fmt(dd.max) + " / 최저 " + fmt(dd.min) + ", 강수확률 " + (dd.pop === null || dd.pop === undefined ? "?" : dd.pop + "%") + "\n";
+    }
+    if (w.pm10 !== undefined) {
+      s += "미세먼지: PM10 " + Math.round(w.pm10) + "(" + pm10Grade(w.pm10) + "), 초미세먼지 PM2.5 " + Math.round(w.pm25) + "(" + pm25Grade(w.pm25) + ")\n";
+    }
+    return s;
+  }
+
+  function koTempSpeech(v) {
+    const n = Math.round(Number(v));
+    if (!isFinite(n)) return "?도";
+    if (n < 0) return "영하 " + Math.abs(n) + "도";
+    if (n === 0) return "0도";
+    return n + "도";
+  }
+  function weatherSpeechFallback(w, cityMissing) {
+    const t = w.days && w.days[0];
+    let s = "";
+    if (cityMissing) s += "도시 이름은 못 찾아서 " + w.city + " 기준으로 알려 줄게! ";
+    s += w.city + "는 지금 " + wmoToKo(w.code) + " " + koTempSpeech(w.t) + "야! ";
+    if (t) {
+      s += "오늘은 " + koTempSpeech(t.min) + "부터 " + koTempSpeech(t.max) + "까지";
+      if (t.pop !== null && t.pop !== undefined && Number(t.pop) >= 30) s += ", 비 올 확률은 " + Math.round(Number(t.pop)) + "퍼센트야!";
+      else s += "야!";
+    }
+    if (w.pm10 !== undefined) s += " 미세먼지는 " + pmRank(w.pm10, w.pm25) + "야!";
+    return s.trim();
+  }
+
+  function cleanHeadline(title) {
+    let t = String(title || "").replace(/\s+/g, " ").trim();
+    t = t.replace(/\s[-–—]\s[^-–—]{1,24}$/, "").trim();
+    return t;
+  }
+  async function fetchNewsHeadlines() {
+    const r = await fetch(NEWS_ENDPOINT);
+    if (!r.ok) throw new Error("뉴스 응답 " + r.status);
+    const d = await r.json();
+    if (!d || d.status !== "ok" || !d.items || !d.items.length) throw new Error("뉴스 없음");
+    const titles = [];
+    for (let i = 0; i < d.items.length && titles.length < 5; i++) {
+      const t = cleanHeadline(d.items[i] && d.items[i].title);
+      if (t && titles.indexOf(t) === -1) titles.push(t);
+    }
+    if (!titles.length) throw new Error("뉴스 제목 없음");
+    return titles;
+  }
+  function newsFactsText(titles) {
+    let s = "[실시간 뉴스 헤드라인 — Google 뉴스 한국판 상위 기사]\n";
+    for (let i = 0; i < titles.length; i++) s += (i + 1) + ". " + titles[i] + "\n";
+    return s;
+  }
+  function shortHeadline(t) {
+    const s = String(t || "").replace(/[“”\"]/g, "").trim();
+    return s.length > 44 ? s.slice(0, 44) + "…" : s;
+  }
+  function newsSpeechFallback(titles) {
+    let s = "오늘 톱 뉴스야! 첫 번째는 " + shortHeadline(titles[0]) + "!";
+    if (titles[1]) s += " 그다음은 " + shortHeadline(titles[1]) + "야!";
+    return s;
+  }
+
+  async function gatherLiveFacts(q) {
+    const wantWeather = WEATHER_INTENT_RE.test(q);
+    const wantNews = NEWS_INTENT_RE.test(q);
+    if (!wantWeather && !wantNews) return null;
+    let facts = "";
+    let weather = null, headlines = null, cityMissing = false;
+    let weatherErr = "", newsErr = "";
+    const jobs = [];
+    if (wantWeather) {
+      jobs.push((async () => {
+        let city = detectCity(q);
+        let missing = false;
+        if (city && city.lat === null) {
+          try { city = await geocodeCity(city.geocodeName); } catch (_) { city = null; }
+          if (!city) missing = true;
+        }
+        if (!city) {
+          city = { name: DEFAULT_CITY, lat: 35.2285, lon: 128.8894 };
+          missing = true;
+        }
+        cityMissing = missing;
+        const w = await fetchWeatherData(city, true);
+        weather = w;
+        facts += (missing ? "(도시 이름을 못 찾아서 " + DEFAULT_CITY + " 기준으로 알려줌) " : "") + weatherFactsText(w) + "\n";
+      })().catch((e) => { weatherErr = String((e && e.message) || e); }));
+    }
+    if (wantNews) {
+      jobs.push((async () => {
+        const h = await fetchNewsHeadlines();
+        headlines = h;
+        facts += newsFactsText(h) + "\n";
+      })().catch((e) => { newsErr = String((e && e.message) || e); }));
+    }
+    await Promise.all(jobs);
+    const fallbackParts = [];
+    if (weather) fallbackParts.push(weatherSpeechFallback(weather, cityMissing));
+    if (headlines) fallbackParts.push(newsSpeechFallback(headlines));
+    return {
+      wantWeather, wantNews, weather, headlines,
+      weatherErr, newsErr,
+      facts: facts.trim(),
+      fallbackSpeech: fallbackParts.join(" ")
+    };
+  }
+
+  // ── v3.6: 무료 공개 라디오 (HTTPS HLS) — TBS FM · 국악방송. hls.js는 라디오를 처음 켤 때만 CDN에서 불러옴 ──
+  const HLS_JS_URL = "https://cdn.jsdelivr.net/npm/hls.js@0.14.17/dist/hls.min.js";
+  const RADIO_STATIONS = {
+    tbsfm: { id: "tbsfm", name: "TBS FM 95.1", url: "https://cdnfm.tbs.seoul.kr/tbs/_definst_/tbs_fm_web_360.smil/playlist.m3u8" },
+    gugak: { id: "gugak", name: "국악방송", url: "https://mgugaklive.nowcdn.co.kr/gugakradio/gugakradio.stream/playlist.m3u8" }
+  };
+  let radioPlaying = false;
+  let radioPending = false;
+  let radioPendingId = "";
+  let radioPausedForMic = false;
+  let radioAudio = null;
+  let radioHls = null;
+  let radioStartSeq = 0;
+
+  function radioName(id) { return (RADIO_STATIONS[id] || RADIO_STATIONS.tbsfm).name; }
+  function currentRadioId() { return (radioStation && RADIO_STATIONS[radioStation.value]) ? radioStation.value : "tbsfm"; }
+  function updateRadioBtn() {
+    if (!btnRadio) return;
+    btnRadio.textContent = radioPlaying ? "⏹ 라디오 끄기" : "📻 라디오";
+    btnRadio.classList.toggle("radio-on", radioPlaying);
+  }
+  function stopRadioInternal() {
+    if (radioHls) { try { radioHls.destroy(); } catch (_) {} radioHls = null; }
+    if (radioAudio) { try { radioAudio.pause(); radioAudio.removeAttribute("src"); } catch (_) {} radioAudio = null; }
+  }
+  function stopRadio() {
+    radioStartSeq++;
+    radioPending = false;
+    radioPendingId = "";
+    radioPausedForMic = false;
+    const was = radioPlaying;
+    radioPlaying = false;
+    stopRadioInternal();
+    updateRadioBtn();
+    return was;
+  }
+  function failRadio(msg) {
+    radioStartSeq++;
+    radioPending = false;
+    radioPendingId = "";
+    radioPausedForMic = false;
+    radioPlaying = false;
+    stopRadioInternal();
+    updateRadioBtn();
+    setState("err", "📻 라디오 실패", msg);
+    if (wakeMode) scheduleWakeRestart(2500);
+  }
+  function restoreRadioVolume() {
+    if (radioAudio) { try { radioAudio.volume = 1; } catch (_) {} }
+  }
+  function resumeRadioAfterListen() {
+    if (radioPlaying && radioPausedForMic) {
+      radioPausedForMic = false;
+      if (radioAudio) { try { const p = radioAudio.play(); if (p && p.catch) p.catch(() => {}); } catch (_) {} }
+      setState("radio", "📻 " + radioName(currentRadioId()) + " 듣는 중", "📻 " + radioName(currentRadioId()) + " 나오는 중!");
+    }
+  }
+  function loadHlsLib() {
+    return new Promise((resolve, reject) => {
+      if (window.Hls) { resolve(window.Hls); return; }
+      const s = document.createElement("script");
+      let done = false;
+      s.src = HLS_JS_URL;
+      s.async = true;
+      s.onload = () => { if (!done) { done = true; resolve(window.Hls || null); } };
+      s.onerror = () => { if (!done) { done = true; reject(new Error("연결 실패")); } };
+      setTimeout(() => { if (!done) { done = true; reject(new Error("시간 초과")); } }, 12000);
+      document.head.appendChild(s);
+    });
+  }
+  async function startRadio(stationId) {
+    const id = (stationId && RADIO_STATIONS[stationId]) ? stationId : currentRadioId();
+    const st = RADIO_STATIONS[id];
+    const seq = ++radioStartSeq;
+    radioPending = false;
+    radioPendingId = "";
+    stopRecog();
+    if (talkTimer) { clearInterval(talkTimer); talkTimer = null; }
+    isSpeaking = false;
+    talkMouth = 0;
+    try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (_) {}
+    stopRadioInternal();
+    radioPlaying = true;
+    radioPausedForMic = false;
+    if (radioStation) radioStation.value = id;
+    updateRadioBtn();
+    setState("radio", "📻 " + st.name + " 연결 중…", "📻 " + st.name + " 틀어 줄게!");
+    try {
+      const audio = new Audio();
+      audio.preload = "auto";
+      audio.volume = 1;
+      radioAudio = audio;
+      const nativeHls = !!(audio.canPlayType && audio.canPlayType("application/vnd.apple.mpegurl"));
+      if (nativeHls && !window.Hls) {
+        audio.src = st.url;
+        await audio.play();
+      } else {
+        const Hls = await loadHlsLib();
+        if (radioStartSeq !== seq) return;
+        if (!Hls || !Hls.isSupported()) {
+          if (nativeHls) { audio.src = st.url; await audio.play(); }
+          else throw new Error("지원 안 함");
+        } else {
+          const hls = new Hls();
+          radioHls = hls;
+          await new Promise((resolve, reject) => {
+            let settled = false;
+            hls.on(Hls.Events.MANIFEST_PARSED, () => { if (!settled) { settled = true; resolve(); } });
+            hls.on(Hls.Events.ERROR, (ev, data) => {
+              if (data && data.fatal) {
+                if (!settled) { settled = true; reject(new Error(String(data.details || "스트림 오류"))); }
+                else if (radioStartSeq === seq) failRadio("라디오가 끊겼어! 다시 틀어 봐!");
+              }
+            });
+            hls.loadSource(st.url);
+            hls.attachMedia(audio);
+          });
+          if (radioStartSeq !== seq) return;
+          await audio.play();
+        }
+      }
+      if (radioStartSeq !== seq) return;
+      setState("radio", "📻 " + st.name + " 듣는 중", "📻 " + st.name + " 나오는 중! 끌 땐 라디오 버튼을 눌러 줘!");
+      updateRadioBtn();
+    } catch (err) {
+      if (radioStartSeq !== seq) return;
+      const m = String((err && err.name) || "") + " " + String((err && err.message) || err || "");
+      if (/NotAllowed/i.test(m)) failRadio("라디오는 버튼을 한 번 눌러야 나와! 📻 라디오를 눌러 줘!");
+      else failRadio("라디오를 못 틀었어! 잠깐 뒤에 다시 해 봐!");
+    }
+  }
+  function parseRadioCommand(q) {
+    const s = String(q || "").toLowerCase();
+    if (s.indexOf("라디오") === -1 && s.indexOf("국악방송") === -1 && s.indexOf("tbs") === -1) return null;
+    const stopRe = /(꺼|꺼줘|꺼라|멈춰|머춰|정지|그만|중지|스톱|off|stop)/;
+    const startRe = /(틀어|켜|재생|들려|시작|play|on)/;
+    if (stopRe.test(s)) return "stop";
+    if (startRe.test(s)) {
+      let id = currentRadioId();
+      if (s.indexOf("국악") !== -1) id = "gugak";
+      else if (s.indexOf("tbs") !== -1 || s.indexOf("티비에스") !== -1) id = "tbsfm";
+      return "play:" + id;
+    }
+    if (s.replace(/[\s,.!?~]/g, "") === "라디오") return "play:" + currentRadioId();
+    return null;
+  }
+  function handleRadioVoiceCommand(q) {
+    const cmd = parseRadioCommand(q);
+    if (!cmd) return false;
+    if (cmd === "stop") {
+      const was = stopRadio();
+      speakText(was ? "응! 라디오 껐어!" : "라디오 안 나오고 있어! 안 틀었어!", false);
+      return true;
+    }
+    const id = cmd.split(":")[1];
+    radioPending = true;
+    radioPendingId = id;
+    speakText("응! " + radioName(id) + " 틀어 줄게!", false);
+    return true;
+  }
+  if (btnRadio) {
+    btnRadio.addEventListener("click", () => {
+      if (radioPlaying || radioPending) {
+        const was = stopRadio();
+        stopRecog();
+        if (was) {
+          setState(wakeMode ? "wake" : "idle", wakeMode ? "“행운아” 대기 중" : "대기 중", "📻 라디오 껐어!");
+          if (wakeMode) scheduleWakeRestart(350);
+        } else {
+          setState(wakeMode ? "wake" : "idle", wakeMode ? "“행운아” 대기 중" : "대기 중", "");
+          if (wakeMode) scheduleWakeRestart(350);
+        }
+      } else {
+        startRadio(currentRadioId());
+      }
+    });
+  }
+
   function loadImg(src) {
     const im = new Image();
     im.ready = false;
@@ -615,10 +1067,10 @@
   }
 
   function scheduleWakeRestart(ms = 350) {
-    if (!wakeMode || isSpeaking || state === "think") return;
+    if (!wakeMode || isSpeaking || state === "think" || radioPlaying || radioPending) return;
     if (restartTimer) clearTimeout(restartTimer);
     restartTimer = setTimeout(() => {
-      if (wakeMode && !isSpeaking && state !== "think") startWakeLoop();
+      if (wakeMode && !isSpeaking && state !== "think" && !radioPlaying && !radioPending) startWakeLoop();
     }, ms);
   }
 
@@ -741,6 +1193,11 @@
     stopRecog();
     try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (_) {}
     isSpeaking = false;
+    // v3.6: 라디오가 나오는 중이면 잠깐 멈춰 두고 듣기 (인식이 라디오 소리를 따라해 루프 도는 것 방지)
+    if (radioPlaying && radioAudio) {
+      radioPausedForMic = true;
+      try { radioAudio.pause(); } catch (_) {}
+    }
     if (!SpeechRec) {
       setState("err", "마이크 미지원", "아래 직접 입력창을 써 줘!");
       return;
@@ -758,23 +1215,27 @@
         const txt = (e.results && e.results[0] && e.results[0][0] && e.results[0][0].transcript ? String(e.results[0][0].transcript) : "").trim();
         recog = null;
         if (txt) askGemini(txt);
+        else if (radioPlaying) resumeRadioAfterListen();
         else if (wakeMode) startWakeLoop();
         else setState("idle", "대기 중", "");
       };
       r.onerror = (e) => {
         recog = null;
+        if (radioPlaying) { resumeRadioAfterListen(); return; }
         setState("err", "마이크 오류", "오류(" + (e.error || "unknown") + "). 마이크 권한을 확인해 줘!");
       };
       r.onend = () => {
         if (recog === r) recog = null;
         if (state === "listen") {
-          if (wakeMode) startWakeLoop();
+          if (radioPlaying) resumeRadioAfterListen();
+          else if (wakeMode) startWakeLoop();
           else setState("idle", "대기 중", "");
         }
       };
       r.start();
     } catch (err) {
       recog = null;
+      if (radioPlaying) { resumeRadioAfterListen(); return; }
       setState("err", "마이크 실패", "마이크 오류: " + (err.message || err));
     }
   }
@@ -784,6 +1245,8 @@
     isSpeaking = true;
     if (talkTimer) { clearInterval(talkTimer); talkTimer = null; }
     try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (_) {}
+    // v3.6: 라디오가 나오는 중이면 말하는 동안만 라디오 소리를 줄여 줌
+    if (radioPlaying && radioAudio) { try { radioAudio.volume = 0.15; } catch (_) {} }
 
     setState("talk", "말하는 중", text);
     triggerBlink(false);
@@ -813,6 +1276,23 @@
         clearInterval(talkTimer); talkTimer = null;
         talkMouth = 0;
         isSpeaking = false;
+        restoreRadioVolume();
+        if (radioPending) {
+          const pid = radioPendingId;
+          radioPending = false;
+          radioPendingId = "";
+          startRadio(pid);
+          return;
+        }
+        if (radioPlaying) {
+          // v3.6: 라디오 재생 중엔 말이 끝나도 마이크를 다시 켜지 않음 (라디오 소리 루프 방지)
+          if (radioPausedForMic) {
+            radioPausedForMic = false;
+            if (radioAudio) { try { const p = radioAudio.play(); if (p && p.catch) p.catch(() => {}); } catch (_) {} }
+          }
+          setState("radio", "📻 " + radioName(currentRadioId()) + " 듣는 중", "");
+          return;
+        }
         if (wakeMode) {
           if (keepCommandMode && awaitingCommand) {
             setState("listen", "질문 듣는 중…", "말해 줘!");
@@ -860,55 +1340,78 @@
   }
 
   async function askGemini(userText) {
-    const q = userText.trim();
+    const q = String(userText || "").trim();
     if (!q) return;
     stopRecog();
+
+    // v3.6: 라디오 음성 명령은 API 키 없이도 바로 처리 (라디오 틀어 / 라디오 꺼·멈춰)
+    if (handleRadioVoiceCommand(q)) return;
+
     const key = (localStorage.getItem(KEY_STORAGE) || "").trim();
+
+    // v3.6: 날씨·미세먼지·뉴스 질문이면 무료 실시간 데이터를 먼저 가져옴
+    let live = null;
+    if (WEATHER_INTENT_RE.test(q) || NEWS_INTENT_RE.test(q)) {
+      setState("think", "실시간 정보 찾는 중…", "“" + q + "”");
+      try { live = await gatherLiveFacts(q); } catch (_) { live = null; }
+    }
+
     if (!key) {
+      if (live && live.fallbackSpeech) {
+        history.push({ role: "user", parts: [{ text: q }] });
+        history.push({ role: "model", parts: [{ text: live.fallbackSpeech }] });
+        if (history.length > 10) history = history.slice(-10);
+        speakText(live.fallbackSpeech, false);
+        return;
+      }
       setState("err", "API 키 필요", "아래에 무료 Gemini API 키를 먼저 저장해 줘!");
+      if (radioPlaying) resumeRadioAfterListen();
       return;
     }
+
     setState("think", "생각 중…", "“" + q + "”");
     history.push({ role: "user", parts: [{ text: q }] });
     if (history.length > 10) history = history.slice(-10);
 
     const url = "https://generativelanguage.googleapis.com/v1beta/models/" + MODEL + ":generateContent?key=" + encodeURIComponent(key);
+    let contents = history;
+    if (live && live.facts) {
+      const liveNote = "\n\n[실시간 데이터 — 오늘 기준 사실이야. 이 내용을 근거로 핵심만 정확하게 말해 줘]\n" + live.facts;
+      contents = history.slice(0, -1).concat([{ role: "user", parts: [{ text: q + liveNote }] }]);
+    }
     const payload = {
       system_instruction: { parts: [{ text: SYSTEM_PROMPT }] },
-      contents: history,
-      generationConfig: { maxOutputTokens: 160, temperature: 0.7 }
-    };
-    const callApi = async (useSearch) => {
-      const body = useSearch ? Object.assign({}, payload, { tools: [{ google_search: {} }] }) : payload;
-      const r = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body)
-      });
-      let d = null;
-      try { d = await r.json(); } catch (_) {}
-      return { res: r, data: d };
+      contents: contents,
+      generationConfig: { maxOutputTokens: 180, temperature: 0.9 }
     };
 
     try {
-      // 1순위: Google 검색 그라운딩으로 실시간 날씨·뉴스 반영
-      let { res, data } = await callApi(true);
-      if (!res.ok) {
-        // 검색 그라운딩 한도 초과·미지원 모델/파라미터 등이면 검색 없이 같은 요청 재시도
-        const firstMsg = (data && data.error && data.error.message) || ("오류 " + res.status);
-        console.warn("[Lucky] google_search 요청 실패 → 검색 없이 재시도:", res.status, firstMsg);
-        ({ res, data } = await callApi(false));
-        if (!res.ok) {
-          const msg = (data && data.error && data.error.message) || ("오류 " + res.status);
-          throw new Error(msg);
-        }
+      // v3.6: 무료 Gemini API는 google_search 그라운딩을 지원하지 않아서 일반 generateContent만 호출 (실시간 정보는 위 무료 데이터로 전달)
+      const r = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      let data = null;
+      try { data = await r.json(); } catch (_) {}
+      if (!r.ok) {
+        const msg = (data && data.error && data.error.message) || ("오류 " + r.status);
+        throw new Error(msg);
       }
       const reply = cleanForSpeech(extractReplyText(data)) || "음, 다시 한 번 말해 줘!";
       history.push({ role: "model", parts: [{ text: reply }] });
       speakText(reply, false);
     } catch (err) {
       history.pop();
+      if (live && live.fallbackSpeech) {
+        // Gemini 호출 실패 시: 무료 실시간 날씨/뉴스 데이터를 직접 말해 줌
+        history.push({ role: "model", parts: [{ text: live.fallbackSpeech }] });
+        if (history.length > 10) history = history.slice(-10);
+        speakText(live.fallbackSpeech, false);
+        return;
+      }
       setState("err", "연결 실패", "오류: " + (err.message || err));
+      if (radioPlaying) { resumeRadioAfterListen(); return; }
       if (wakeMode) scheduleWakeRestart(2000);
     }
   }
