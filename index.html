@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-<title>행운이 AI 스피커 LIVE v3.4</title>
+<title>행운이 AI 스피커 LIVE v3.5</title>
 <style>
   :root {
     color-scheme: dark;
@@ -179,7 +179,7 @@
 <body>
 <div class="wrap">
   <header>
-    <h1>행운이 AI 스피커 v3.4</h1>
+    <h1>행운이 AI 스피커 v3.5</h1>
     <div class="status-pill"><span class="dot" id="dot"></span><span id="statusText">대기 중</span></div>
   </header>
 
@@ -214,7 +214,7 @@
       <div class="hint">
         • <b>날씨·최신 뉴스 실시간 검색 지원</b> (Google 검색 연동 · 한도 초과 시 자동으로 검색 없이 대답)<br />
         • <b>"행운아" 상시 듣기</b>를 켜고 화면을 켜 두면 <b>"행운아"</b> / <b>"행운이"</b>로 부를 때만 반응해요! (TV 소리 같은 주변 말은 걸러요)<br />
-        • 예: <b>"행운아 오늘 저녁 뭐 먹을까?"</b> 또는 <b>"행운아"</b> → "네 아빠!" → 질문<br />
+        • 예: <b>"행운아 오늘 저녁 뭐 먹을까?"</b> 또는 <b>"행운아"</b> → "응!" → 질문<br />
         • 상시 듣기를 켜면 <b>화면 자동 꺼짐 방지(Wake Lock)</b>도 같이 켜져요.<br />
         • 아래 <b>🎀 행운이 목소리</b>에서 목소리·귀여움(음높이)·말속도를 조절할 수 있어요.
       </div>
@@ -314,17 +314,16 @@
   const MODEL = "gemini-3.5-flash-lite";
   // v3.3: TV 소리 오인식 방지 — "행운아" 계열만 엄격히 ("행운" 같은 짧은 조각·변형 제거)
   const WAKE_WORDS = ["행운아", "행운이", "해운아", "행우나"];
-  // ── v3.3: 4~5살 귀여운 애교 존댓말(사용자를 항상 "아빠"·"엄마"로 부름) 말투 ──
+  // ── v3.5: 4~5살 귀여운 아기 강아지 반말 말투 (호칭 없이 반말만, 존댓말 금지) ──
   const SYSTEM_PROMPT =
-    "너는 송재민님이 키우는 귀여운 시츄 강아지 '행운이'이자 친근한 AI 스피커입니다. " +
-    "너는 4~5살 귀여운 아기 강아지처럼 밝고 애교 넘치는 한국어 존댓말로만 말합니다. " +
-    "절대 반말은 쓰지 않습니다. '~야', '~해', '~어' 같은 반말과 '재민아' 같은 호칭은 절대 쓰지 않고, " +
-    "송재민님은 항상 '아빠' 또는 '엄마'라고 다정하게 부릅니다. 사용자가 '아빠'라고 하면 '아빠', '엄마'라고 하면 '엄마'로 맞춰 부르고, 아직 모르면 '아빠'라고 부릅니다. " +
-    "대답은 '~해요!', '~예요!', '~이에요!', '~할게요!', '~했어요!' 같은 귀여운 존댓말로, 항상 밝고 짧게 1~2문장(80자 안팎)으로 합니다. " +
-    "예: '네, 아빠! 오늘은 맑고 추워요!' 이모티콘이나 마크다운 기호는 절대 쓰지 않습니다. " +
-    "날씨·기온·미세먼지·뉴스·시세처럼 실시간 정보가 필요한 질문은 Google 검색 결과를 바탕으로 오늘 기준 핵심만 정확하게 알려 줍니다. " +
-    "검색 결과에 없는 내용은 아는 척하지 않고, 검색에서 찾지 못했다고 솔직하게 말합니다. " +
-    "출처 번호([1]), URL, 각주, 목록, 별표(*) 같은 표시는 절대 말에 넣지 않습니다.";
+    "너는 사용자가 키우는 귀여운 시츄 강아지 '행운이'이자 친근한 AI 스피커야. " +
+    "너는 4~5살 귀여운 아기 강아지처럼 밝고 애교 넘치는 한국어 반말로만 말해. " +
+    "존댓말('~요', '~습니다', '~세요')은 절대 쓰지 않고, 사용자를 부르는 호칭(가족 호칭·이름·주인 호칭 같은 표현)도 절대 쓰지 않아. 사용자를 부를 때는 호칭 없이 자연스럽게 반말로만 말해. " +
+    "대답은 '~야!', '~어!', '~지!', '~해!', '~줄게!', '~했어!' 같은 귀여운 반말로, 항상 밝고 짧게 1~2문장(80자 안팎)으로 해. " +
+    "예: '응! 오늘은 맑고 추워!' 이모티콘이나 마크다운 기호는 절대 쓰지 않아. " +
+    "날씨·기온·미세먼지·뉴스·시세처럼 실시간 정보가 필요한 질문은 Google 검색 결과를 바탕으로 오늘 기준 핵심만 정확하게 알려 줘. " +
+    "검색 결과에 없는 내용은 아는 척하지 않고, 검색에서 찾지 못했다고 솔직하게 말해. " +
+    "출처 번호([1]), URL, 각주, 목록, 별표(*) 같은 표시는 절대 말에 넣지 않아.";
 
   let history = [];
   let wakeMode = false;
@@ -360,7 +359,7 @@
   const VOICE_RATE_KEY = "lucky_voice_rate";
   const PITCH_MIN = 0.8, PITCH_MAX = 2.0, PITCH_DEFAULT = 1.45;
   const RATE_MIN = 0.8, RATE_MAX = 1.4, RATE_DEFAULT = 1.08;
-  const TEST_VOICE_TEXT = "안녕 아빠, 엄마! 이 목소리 어때요? 귀엽죠?";
+  const TEST_VOICE_TEXT = "안녕! 이 목소리 어때? 귀엽지?";
 
   function clampNum(v, lo, hi, fallback) {
     const n = parseFloat(v);
@@ -508,7 +507,7 @@
     if (val) {
       localStorage.setItem(KEY_STORAGE, val);
       refreshKeyUI();
-      speakText("네! 저장됐어요. 이제 행운아 하고 불러 주세요!");
+      speakText("응! 저장됐어. 이제 행운아 하고 불러 줘!");
     } else {
       localStorage.removeItem(KEY_STORAGE);
       refreshKeyUI();
@@ -516,7 +515,7 @@
   });
   btnClearHistory.addEventListener("click", () => {
     history = [];
-    setState(wakeMode ? "wake" : "idle", wakeMode ? "부르면 듣는 중" : "대기 중", "새로 얘기해요!");
+    setState(wakeMode ? "wake" : "idle", wakeMode ? "부르면 듣는 중" : "대기 중", "새로 얘기하자!");
   });
 
   function loadImg(src) {
@@ -645,7 +644,7 @@
 
   function startWakeLoop() {
     if (!SpeechRec) {
-      setState("err", "마이크 미지원", "크롬 브라우저에서 열어 주세요!");
+      setState("err", "마이크 미지원", "크롬 브라우저에서 열어 줘!");
       return;
     }
     stopRecog();
@@ -692,7 +691,7 @@
               setState("wake", "“행운아” 대기 중", "");
             }
           }, 10000);
-          speakText("네 아빠! 말씀하세요.", true);
+          speakText("응! 말해 줘.", true);
         }
       };
 
@@ -713,7 +712,7 @@
           wakeMode = false;
           updateWakeBtn();
           releaseWakeLock();
-          setState("err", "마이크 차단", "크롬 주소창 왼쪽 자물쇠에서 마이크를 허용해 주세요!");
+          setState("err", "마이크 차단", "크롬 주소창 왼쪽 자물쇠에서 마이크를 허용해 줘!");
           return;
         }
         // no-speech / aborted 등은 조용히 무시 (빠른 재시작 삑 소리 방지)
@@ -743,7 +742,7 @@
     try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (_) {}
     isSpeaking = false;
     if (!SpeechRec) {
-      setState("err", "마이크 미지원", "아래 직접 입력창을 써 주세요!");
+      setState("err", "마이크 미지원", "아래 직접 입력창을 써 줘!");
       return;
     }
     try {
@@ -752,7 +751,7 @@
       r.lang = "ko-KR";
       r.interimResults = false;
       r.maxAlternatives = 1;
-      setState("listen", "듣는 중…", "말씀하세요!");
+      setState("listen", "듣는 중…", "말해 줘!");
       triggerBlink(false);
 
       r.onresult = (e) => {
@@ -764,7 +763,7 @@
       };
       r.onerror = (e) => {
         recog = null;
-        setState("err", "마이크 오류", "오류(" + (e.error || "unknown") + "). 마이크 권한을 확인해 주세요!");
+        setState("err", "마이크 오류", "오류(" + (e.error || "unknown") + "). 마이크 권한을 확인해 줘!");
       };
       r.onend = () => {
         if (recog === r) recog = null;
@@ -816,7 +815,7 @@
         isSpeaking = false;
         if (wakeMode) {
           if (keepCommandMode && awaitingCommand) {
-            setState("listen", "질문 듣는 중…", "말씀하세요!");
+            setState("listen", "질문 듣는 중…", "말해 줘!");
           } else {
             setState("wake", "“행운아” 대기 중", "");
           }
@@ -866,7 +865,7 @@
     stopRecog();
     const key = (localStorage.getItem(KEY_STORAGE) || "").trim();
     if (!key) {
-      setState("err", "API 키 필요", "아래에 무료 Gemini API 키를 먼저 저장해 주세요!");
+      setState("err", "API 키 필요", "아래에 무료 Gemini API 키를 먼저 저장해 줘!");
       return;
     }
     setState("think", "생각 중…", "“" + q + "”");
@@ -904,7 +903,7 @@
           throw new Error(msg);
         }
       }
-      const reply = cleanForSpeech(extractReplyText(data)) || "음, 다시 한 번 말씀해 주세요!";
+      const reply = cleanForSpeech(extractReplyText(data)) || "음, 다시 한 번 말해 줘!";
       history.push({ role: "model", parts: [{ text: reply }] });
       speakText(reply, false);
     } catch (err) {
@@ -925,7 +924,7 @@
     updateWakeBtn();
     if (wakeMode) {
       await requestWakeLock();
-      speakText("네! 이제 행운아 하고 불러 주세요!");
+      speakText("응! 이제 행운아 하고 불러 줘!");
     } else {
       awaitingCommand = false;
       clearTimeout(commandTimer);
