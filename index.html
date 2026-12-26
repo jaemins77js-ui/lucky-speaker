@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-<title>행운이 AI 스피커 LIVE v3.2</title>
+<title>행운이 AI 스피커 LIVE v3.3</title>
 <style>
   :root {
     color-scheme: dark;
@@ -179,7 +179,7 @@
 <body>
 <div class="wrap">
   <header>
-    <h1>행운이 AI 스피커 v3.2</h1>
+    <h1>행운이 AI 스피커 v3.3</h1>
     <div class="status-pill"><span class="dot" id="dot"></span><span id="statusText">대기 중</span></div>
   </header>
 
@@ -213,8 +213,8 @@
       </div>
       <div class="hint">
         • <b>날씨·최신 뉴스 실시간 검색 지원</b> (Google 검색 연동 · 한도 초과 시 자동으로 검색 없이 대답)<br />
-        • <b>"행운아" 상시 듣기</b> 켜고 화면 켜 두면 <b>"행운아"</b> / <b>"행운이"</b> 부를 때 바로 대답해요!<br />
-        • 예: <b>"행운아 오늘 저녁 뭐 먹을까?"</b> 또는 <b>"행운아"</b> → "네 주인님!" → 질문<br />
+        • <b>"행운아" 상시 듣기</b>를 켜고 화면을 켜 두면 <b>"행운아"</b> / <b>"행운이"</b>로 부를 때만 반응해요! (TV 소리 같은 주변 말은 걸러요)<br />
+        • 예: <b>"행운아 오늘 저녁 뭐 먹을까?"</b> 또는 <b>"행운아"</b> → "네 아빠!" → 질문<br />
         • 상시 듣기를 켜면 <b>화면 자동 꺼짐 방지(Wake Lock)</b>도 같이 켜져요.<br />
         • 아래 <b>🎀 행운이 목소리</b>에서 목소리·귀여움(음높이)·말속도를 조절할 수 있어요.
       </div>
@@ -272,13 +272,19 @@
 
   const KEY_STORAGE = "lucky_gemini_api_key";
   const MODEL = "gemini-3.5-flash-lite";
-  const WAKE_WORDS = ["행운아", "행운이", "해운아", "해운이", "행우나", "행운", "형운아", "행원아"];
+  // v3.3: TV 소리 오인식 방지 — "행운아" 계열만 엄격히 ("행운" 같은 짧은 조각·변형 제거)
+  const WAKE_WORDS = ["행운아", "행운이", "해운아", "행우나"];
+  // ── v3.3: 4~5살 귀여운 애교 존댓말(사용자를 항상 "아빠"·"엄마"로 부름) 말투 ──
   const SYSTEM_PROMPT =
-    "너는 송재민님이 키우는 귀여운 시츄 강아지 '행운이'이자 친근한 AI 스피커야. " +
-    "항상 밝고 짧은 자연스러운 한국어(1~2문장, 80자 안팎)로 대답해. 이모티콘이나 마크다운 기호는 절대 쓰지 마. " +
-    "날씨·기온·미세먼지·뉴스·시세처럼 실시간 정보가 필요한 질문은 Google 검색 결과를 바탕으로 오늘 기준 핵심만 정확하게 알려 줘. " +
-    "검색 결과에 없는 내용은 아는 척하지 말고 모른다고 말해. " +
-    "출처 번호([1]), URL, 각주, 목록, 별표 같은 표시는 절대 말에 넣지 마.";
+    "너는 송재민님이 키우는 귀여운 시츄 강아지 '행운이'이자 친근한 AI 스피커입니다. " +
+    "너는 4~5살 귀여운 아기 강아지처럼 밝고 애교 넘치는 한국어 존댓말로만 말합니다. " +
+    "절대 반말은 쓰지 않습니다. '~야', '~해', '~어' 같은 반말과 '재민아' 같은 호칭은 절대 쓰지 않고, " +
+    "송재민님은 항상 '아빠' 또는 '엄마'라고 다정하게 부릅니다. 사용자가 '아빠'라고 하면 '아빠', '엄마'라고 하면 '엄마'로 맞춰 부르고, 아직 모르면 '아빠'라고 부릅니다. " +
+    "대답은 '~해요!', '~예요!', '~이에요!', '~할게요!', '~했어요!' 같은 귀여운 존댓말로, 항상 밝고 짧게 1~2문장(80자 안팎)으로 합니다. " +
+    "예: '네, 아빠! 오늘은 맑고 추워요!' 이모티콘이나 마크다운 기호는 절대 쓰지 않습니다. " +
+    "날씨·기온·미세먼지·뉴스·시세처럼 실시간 정보가 필요한 질문은 Google 검색 결과를 바탕으로 오늘 기준 핵심만 정확하게 알려 줍니다. " +
+    "검색 결과에 없는 내용은 아는 척하지 않고, 검색에서 찾지 못했다고 솔직하게 말합니다. " +
+    "출처 번호([1]), URL, 각주, 목록, 별표(*) 같은 표시는 절대 말에 넣지 않습니다.";
 
   let history = [];
   let wakeMode = false;
@@ -314,7 +320,7 @@
   const VOICE_RATE_KEY = "lucky_voice_rate";
   const PITCH_MIN = 0.8, PITCH_MAX = 2.0, PITCH_DEFAULT = 1.45;
   const RATE_MIN = 0.8, RATE_MAX = 1.4, RATE_DEFAULT = 1.08;
-  const TEST_VOICE_TEXT = "안녕 주인님! 이 목소리 어때요? 귀엽죠?";
+  const TEST_VOICE_TEXT = "안녕 아빠, 엄마! 이 목소리 어때요? 귀엽죠?";
 
   function clampNum(v, lo, hi, fallback) {
     const n = parseFloat(v);
@@ -462,7 +468,7 @@
     if (val) {
       localStorage.setItem(KEY_STORAGE, val);
       refreshKeyUI();
-      speakText("네 주인님! 저장됐어요. 이제 행운아 하고 불러 주세요!");
+      speakText("네! 저장됐어요. 이제 행운아 하고 불러 주세요!");
     } else {
       localStorage.removeItem(KEY_STORAGE);
       refreshKeyUI();
@@ -470,7 +476,7 @@
   });
   btnClearHistory.addEventListener("click", () => {
     history = [];
-    setState(wakeMode ? "wake" : "idle", wakeMode ? "부르면 듣는 중" : "대기 중", "새로 얘기해요 주인님!");
+    setState(wakeMode ? "wake" : "idle", wakeMode ? "부르면 듣는 중" : "대기 중", "새로 얘기해요!");
   });
 
   function loadImg(src) {
@@ -556,6 +562,7 @@
   const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
   let recog = null;
   let restartTimer = null;
+  let wakeSilentStreak = 0;
 
   function stopRecog() {
     if (restartTimer) { clearTimeout(restartTimer); restartTimer = null; }
@@ -573,17 +580,21 @@
     }, ms);
   }
 
+  // v3.3: 웨이크워드는 낱말 경계(맨 앞 또는 공백·문장부호 뒤)에서만 인정 — 낱말 중간 우연 일치 무시
+  const WAKE_BOUNDARY_BEFORE = "(^|[\\s,.!?~'\"“”‘’…()\\[\\]-])";
+  const WAKE_BOUNDARY_AFTER = "(?=$|[\\s,.!?~'\"“”‘’…()\\[\\]-])";
   function extractAfterWake(raw) {
-    const cleaned = raw.trim();
+    const cleaned = String(raw || "").trim();
+    if (!cleaned) return null;
     const norm = cleaned.replace(/\s+/g, "");
+    // 3글자 미만의 짧은 인식 결과는 웨이크워드와 정확히 같을 때만 통과
+    if (norm.length < 3 && WAKE_WORDS.indexOf(norm) === -1) return null;
     for (const w of WAKE_WORDS) {
-      const idx = norm.indexOf(w);
-      if (idx !== -1) {
-        // Find substring after wake word loosely in original
-        const re = new RegExp(w.split("").join("\\s*") + "[,!?.\\s]*");
-        const m = cleaned.match(re);
-        if (m) return cleaned.slice(m.index + m[0].length).trim();
-        return "";
+      const re = new RegExp(WAKE_BOUNDARY_BEFORE + "(" + w.split("").join("\\s*") + ")" + WAKE_BOUNDARY_AFTER);
+      const m = cleaned.match(re);
+      if (m) {
+        // 웨이크워드 뒤의 문장부호·공백은 떼고 질문만 남김
+        return cleaned.slice(m.index + m[0].length).replace(/^[\s,.!?~'\"“”‘’…()\[\]-]+/, "").trim();
       }
     }
     return null;
@@ -599,19 +610,19 @@
       const r = new SpeechRec();
       recog = r;
       r.lang = "ko-KR";
-      r.continuous = false;
+      r.continuous = true; // v3.3: 세션 유지로 재시작 "띵띵" 삑 소리 최소화
       r.interimResults = false;
       r.maxAlternatives = 1;
+      const startedAt = performance.now();
+      let handledFinal = false;
       if (!awaitingCommand && state !== "talk" && state !== "think") {
         setState("wake", "“행운아” 대기 중", "");
       }
 
-      r.onresult = (e) => {
-        if (isSpeaking || state === "think") return;
-        const transcript = (e.results?.[0]?.[0]?.transcript || "").trim();
-        if (!transcript) return;
-
+      const handleWakeTranscript = (transcript) => {
         if (awaitingCommand) {
+          handledFinal = true;
+          wakeSilentStreak = 0;
           clearTimeout(commandTimer);
           awaitingCommand = false;
           askGemini(transcript);
@@ -623,6 +634,8 @@
           // Not addressed to Lucky
           return;
         }
+        handledFinal = true;
+        wakeSilentStreak = 0;
         if (after.length >= 2) {
           // Said "행운아 오늘 날씨 어때" in one breath!
           askGemini(after);
@@ -636,25 +649,49 @@
               setState("wake", "“행운아” 대기 중", "");
             }
           }, 10000);
-          speakText("네 주인님! 말씀하세요.", true);
+          speakText("네 아빠! 말씀하세요.", true);
+        }
+      };
+
+      r.onresult = (e) => {
+        if (isSpeaking || state === "think") return;
+        // v3.3: continuous 세션에서는 새로 확정된 결과(resultIndex 이후 + isFinal)만 처리
+        for (let i = e.resultIndex; i < e.results.length; i++) {
+          if (!e.results[i].isFinal) continue;
+          const transcript = (e.results[i][0]?.transcript || "").trim();
+          if (!transcript) continue;
+          handleWakeTranscript(transcript);
+          if (handledFinal || recog !== r) break;
         }
       };
       r.onerror = (e) => {
-        if (e.error === "not-allowed" || e.error === "service-not-allowed") {
+        const err = (e && e.error) || "";
+        if (err === "not-allowed" || err === "service-not-allowed") {
           wakeMode = false;
           updateWakeBtn();
           releaseWakeLock();
           setState("err", "마이크 차단", "크롬 주소창 왼쪽 자물쇠에서 마이크를 허용해 주세요!");
           return;
         }
+        // no-speech / aborted 등은 조용히 무시 (빠른 재시작 삑 소리 방지)
       };
       r.onend = () => {
         if (recog === r) recog = null;
-        scheduleWakeRestart(300);
+        if (!wakeMode) return;
+        const elapsed = performance.now() - startedAt;
+        if (handledFinal || awaitingCommand) {
+          wakeSilentStreak = 0;
+          scheduleWakeRestart(350);
+        } else {
+          // 말이 없거나 일찍 끊김: 재시작 간격을 길게(1.2초~2.5초+) 벌려 TV 소리에 대한 삑 소리 반복 방지
+          wakeSilentStreak = Math.min(wakeSilentStreak + 1, 5);
+          const base = elapsed < 1500 ? 2500 : 1200;
+          scheduleWakeRestart(Math.min(10000, base + (wakeSilentStreak - 1) * 600));
+        }
       };
       r.start();
     } catch (_) {
-      scheduleWakeRestart(800);
+      scheduleWakeRestart(1200);
     }
   }
 
@@ -672,7 +709,7 @@
       r.lang = "ko-KR";
       r.interimResults = false;
       r.maxAlternatives = 1;
-      setState("listen", "듣는 중…", "말씀하세요 주인님!");
+      setState("listen", "듣는 중…", "말씀하세요!");
       triggerBlink(false);
 
       r.onresult = (e) => {
