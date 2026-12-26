@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-<title>행운이 AI 스피커 LIVE v3.3</title>
+<title>행운이 AI 스피커 LIVE v3.4</title>
 <style>
   :root {
     color-scheme: dark;
@@ -179,7 +179,7 @@
 <body>
 <div class="wrap">
   <header>
-    <h1>행운이 AI 스피커 v3.3</h1>
+    <h1>행운이 AI 스피커 v3.4</h1>
     <div class="status-pill"><span class="dot" id="dot"></span><span id="statusText">대기 중</span></div>
   </header>
 
@@ -241,6 +241,46 @@
   </div>
 </div>
 <div class="dock-hint">한 번 탭: 바로 듣기 · 두 번 탭: 버튼 복귀</div>
+
+<!-- v3.4: 구형 Android 크롬 진단용 — 스크립트 문법/실행 오류가 나면 상태줄·말풍선에 바로 표시 (순수 ES5) -->
+<script>
+(function () {
+  function luckyShowDiag(label, detail) {
+    try {
+      window.__luckyErrorShown = true;
+      var st = document.getElementById("statusText");
+      var bb = document.getElementById("bubble");
+      var dt = document.getElementById("dot");
+      if (dt) dt.className = "dot err";
+      if (st) st.textContent = label;
+      if (bb) { bb.textContent = detail; bb.className = "bubble show"; }
+    } catch (e) {}
+  }
+  window.__luckyShowDiag = luckyShowDiag;
+  window.onerror = function (msg, src, line, col) {
+    var m = String(msg || "알 수 없는 오류");
+    if (m.length > 120) m = m.slice(0, 120) + "…";
+    var at = line ? " (줄 " + line + (col ? ":" + col : "") + ")" : "";
+    luckyShowDiag("⚠ 오류", m + at);
+    return false;
+  };
+  if (window.addEventListener) {
+    window.addEventListener("unhandledrejection", function (ev) {
+      try {
+        var r = ev ? ev.reason : null;
+        var m = String((r && r.message) || r || "알 수 없는 오류");
+        if (m.length > 120) m = m.slice(0, 120) + "…";
+        luckyShowDiag("⚠ 연결 오류", m);
+      } catch (e) {}
+    });
+  }
+  setTimeout(function () {
+    if (!window.__luckyBooted && !window.__luckyErrorShown) {
+      luckyShowDiag("⚠ 스크립트 시작 실패", "이 브라우저에서 앱 스크립트를 실행하지 못했어요. 크롬을 최신으로 업데이트해 주세요.");
+    }
+  }, 3000);
+})();
+</script>
 
 <script>
 (() => {
@@ -528,7 +568,7 @@
 
   let state = "idle"; // idle | wake | listen | think | talk | err
   let blinkAmt = 0;
-  let nextBlinkAt = performance.now() + 2200;
+  let nextBlinkAt = performance.now() + 1200;
   let blinkPhase = "open";
   let blinkStart = 0;
   let doubleBlinkQueued = false;
@@ -658,7 +698,7 @@
         // v3.3: continuous 세션에서는 새로 확정된 결과(resultIndex 이후 + isFinal)만 처리
         for (let i = e.resultIndex; i < e.results.length; i++) {
           if (!e.results[i].isFinal) continue;
-          const transcript = (e.results[i][0]?.transcript || "").trim();
+          const transcript = (e.results && e.results[i] && e.results[i][0] && e.results[i][0].transcript ? String(e.results[i][0].transcript) : "").trim();
           if (!transcript) continue;
           handleWakeTranscript(transcript);
           if (handledFinal || recog !== r) break;
@@ -713,7 +753,7 @@
       triggerBlink(false);
 
       r.onresult = (e) => {
-        const txt = (e.results?.[0]?.[0]?.transcript || "").trim();
+        const txt = (e.results && e.results[0] && e.results[0][0] && e.results[0][0].transcript ? String(e.results[0][0].transcript) : "").trim();
         recog = null;
         if (txt) askGemini(txt);
         else if (wakeMode) startWakeLoop();
@@ -941,18 +981,53 @@
       if (now - lastTap < 360) exitDock();
       else startOneShotListen();
     } else {
-      triggerBlink(Math.random() < 0.3);
+      triggerBlink(Math.random() < 0.45);
     }
     lastTap = now;
   });
+
+  // v3.4: 고개 기울기·좌우 이동·위아래 흔들림이 있어도 캔버스 모서리에 빈 곳(배경 틈)이 생기지 않도록
+  //       필요한 최소 확대 배율을 계산한다 (피벗 = 캔버스 중심).
+  function coverScaleFor(deg, dx, dy, W, H) {
+    const rad = (deg * Math.PI) / 180;
+    const cos = Math.cos(rad), sin = Math.sin(rad);
+    const cx = W / 2, cy = H / 2;
+    const corners = [[0, 0], [W, 0], [0, H], [W, H]];
+    let need = 1;
+    for (let i = 0; i < corners.length; i++) {
+      const qx = corners[i][0] - cx - dx;
+      const qy = corners[i][1] - cy - dy;
+      const rx = qx * cos + qy * sin;
+      const ry = -qx * sin + qy * cos;
+      const nx = Math.abs(rx) / (W / 2);
+      const ny = Math.abs(ry) / (H / 2);
+      if (nx > need) need = nx;
+      if (ny > need) need = ny;
+    }
+    return need;
+  }
+  function coverScaleAll(deg, dxMax, dyMax, W, H) {
+    return Math.max(
+      coverScaleFor(deg, dxMax, dyMax, W, H),
+      coverScaleFor(deg, dxMax, -dyMax, W, H),
+      coverScaleFor(deg, -dxMax, dyMax, W, H),
+      coverScaleFor(deg, -dxMax, -dyMax, W, H)
+    );
+  }
+  // 상태별 최대 움직임 기준으로 한 번만 계산 (여유 0.6%)
+  const COVER_IDLE = coverScaleAll(3.2, 5, 3, canvas.width, canvas.height) * 1.006;
+  const COVER_LISTEN = coverScaleAll(5.0, 2, 2.4, canvas.width, canvas.height) * 1.006;
+  const COVER_THINK = coverScaleAll(4.8, 3, 2.6, canvas.width, canvas.height) * 1.006;
+  const COVER_TALK = coverScaleAll(5.0, 4, 11, canvas.width, canvas.height) * 1.006;
 
   function render(now) {
     const W = canvas.width, H = canvas.height;
     ctx.clearRect(0, 0, W, H);
 
+    // v3.4: 눈 깜빡임을 더 자주·활발하게 (1.3~2.8초 간격, 두 번 깜빡임 35%)
     if (now >= nextBlinkAt && blinkPhase === "open") {
-      triggerBlink(Math.random() < 0.24);
-      nextBlinkAt = now + 2600 + Math.random() * 3400;
+      triggerBlink(Math.random() < 0.35);
+      nextBlinkAt = now + 1300 + Math.random() * 1500;
     }
     if (blinkPhase === "closing") {
       const p = (now - blinkStart) / 70;
@@ -972,23 +1047,39 @@
 
     const mouth = state === "talk" ? talkMouth : 0;
     const tSec = now / 1000;
-    const breathScale = 1.02 + Math.sin(tSec * (state === "listen" ? 2.4 : 1.55)) * 0.012 + mouth * 0.012;
-    const swayDeg =
-      state === "listen"
-        ? 6.5 + Math.sin(tSec * 1.4) * 1.6
-        : state === "think"
-          ? -5.0 + Math.sin(tSec * 2.0) * 1.4
-          : state === "talk"
-            ? Math.sin(tSec * 4.2) * 3.2 + Math.sin(tSec * 1.9) * 1.8
-            : Math.sin(tSec * 0.85) * 1.8;
-    const bobY = Math.sin(tSec * 1.55) * 3.0 - mouth * 4.0;
+    const breathScale = 1.03 + Math.sin(tSec * (state === "listen" ? 2.4 : 1.55)) * 0.012 + mouth * 0.012;
+
+    // v3.4: 살아 있는 고개 움직임 — idle/wake 좌우 스윙(±3.2°) · listen 갸웃(약 +4.5°) · talk 신난 리듬(±5.0°)
+    let swayDeg, driftX, bobY;
+    if (state === "listen") {
+      swayDeg = 4.2 + Math.sin(tSec * 1.7) * 0.8;
+      driftX = Math.sin(tSec * 1.1) * 2.0;
+      bobY = Math.sin(tSec * 2.4) * 2.4;
+    } else if (state === "think") {
+      swayDeg = -3.6 + Math.sin(tSec * 2.0) * 1.2;
+      driftX = Math.sin(tSec * 0.9) * 3.0;
+      bobY = Math.sin(tSec * 1.8) * 2.6;
+    } else if (state === "talk") {
+      swayDeg = Math.sin(tSec * 4.2) * 3.3 + Math.sin(tSec * 1.9) * 1.7;
+      driftX = Math.sin(tSec * 2.1) * 4.0;
+      bobY = Math.sin(tSec * 4.2) * 3.4 - Math.abs(Math.sin(tSec * 4.2)) * 3.2 - mouth * 4.0;
+    } else {
+      swayDeg = Math.sin(tSec * 1.0) * 2.4 + Math.sin(tSec * 0.43 + 0.5) * 0.8;
+      driftX = Math.sin(tSec * 0.72) * 5.0;
+      bobY = Math.sin(tSec * 1.55) * 3.0;
+    }
+    const cover =
+      state === "listen" ? COVER_LISTEN :
+      state === "think" ? COVER_THINK :
+      state === "talk" ? COVER_TALK : COVER_IDLE;
+    const drawScale = Math.max(breathScale, cover);
 
     if (imgBase.ready) {
       ctx.save();
-      ctx.translate(W / 2, H * 0.58 + bobY);
+      ctx.translate(W / 2 + driftX, H / 2 + bobY);
       ctx.rotate((swayDeg * Math.PI) / 180);
-      ctx.scale(breathScale, breathScale);
-      ctx.translate(-W / 2, -H * 0.58);
+      ctx.scale(drawScale, drawScale);
+      ctx.translate(-W / 2, -H / 2);
       ctx.drawImage(imgBase, 0, 0, W, H);
       drawMasked(imgOpen, maskMouthCanvas, mouth);
       drawMasked(imgBlink, maskEyeCanvas, blinkAmt);
@@ -997,6 +1088,7 @@
     requestAnimationFrame(render);
   }
   requestAnimationFrame(render);
+  window.__luckyBooted = true; // v3.4 진단: 앱 스크립트가 끝까지 초기화 완료
 })();
 </script>
 </body>
