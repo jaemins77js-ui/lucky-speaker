@@ -700,17 +700,24 @@
     if (n === 0) return "0도";
     return n + "도";
   }
+  function withTopic(name) {
+    const n = String(name || "");
+    if (!n) return n;
+    const c = n.charCodeAt(n.length - 1);
+    if (c < 0xAC00 || c > 0xD7A3) return n + "은";
+    return n + (((c - 0xAC00) % 28 !== 0) ? "은" : "는");
+  }
   function weatherSpeechFallback(w, cityMissing) {
     const t = w.days && w.days[0];
     let s = "";
     if (cityMissing) s += "도시 이름은 못 찾아서 " + w.city + " 기준으로 알려 줄게! ";
-    s += w.city + "는 지금 " + wmoToKo(w.code) + " " + koTempSpeech(w.t) + "야! ";
+    s += withTopic(w.city) + " 지금 " + wmoToKo(w.code) + ", " + koTempSpeech(w.t) + "야! ";
     if (t) {
       s += "오늘은 " + koTempSpeech(t.min) + "부터 " + koTempSpeech(t.max) + "까지";
       if (t.pop !== null && t.pop !== undefined && Number(t.pop) >= 30) s += ", 비 올 확률은 " + Math.round(Number(t.pop)) + "퍼센트야!";
       else s += "야!";
     }
-    if (w.pm10 !== undefined) s += " 미세먼지는 " + pmRank(w.pm10, w.pm25) + "야!";
+    if (w.pm10 !== undefined) s += " 미세먼지는 " + pmRank(w.pm10, w.pm25) + " 단계야!";
     return s.trim();
   }
 
@@ -743,7 +750,7 @@
   }
   function newsSpeechFallback(titles) {
     let s = "오늘 톱 뉴스야! 첫 번째는 " + shortHeadline(titles[0]) + "!";
-    if (titles[1]) s += " 그다음은 " + shortHeadline(titles[1]) + "야!";
+    if (titles[1]) s += " 그다음 뉴스는 " + shortHeadline(titles[1]) + "!";
     return s;
   }
 
