@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-<title>행운이 AI 스피커 LIVE v3</title>
+<title>행운이 AI 스피커 LIVE v3.1</title>
 <style>
   :root {
     --bg: #12100e;
@@ -144,7 +144,7 @@
 <body>
 <div class="wrap">
   <header>
-    <h1>행운이 AI 스피커 v3</h1>
+    <h1>행운이 AI 스피커 v3.1</h1>
     <div class="status-pill"><span class="dot" id="dot"></span><span id="statusText">대기 중</span></div>
   </header>
 
@@ -177,6 +177,7 @@
         <button class="small-btn" id="btnClearHistory">대화 리셋</button>
       </div>
       <div class="hint">
+        • <b>날씨·최신 뉴스 실시간 검색 지원</b> (Google 검색 연동 · 한도 초과 시 자동으로 검색 없이 대답)<br />
         • <b>"행운아" 상시 듣기</b> 켜고 화면 켜 두면 <b>"행운아"</b> / <b>"행운이"</b> 부를 때 바로 대답해요!<br />
         • 예: <b>"행운아 오늘 저녁 뭐 먹을까?"</b> 또는 <b>"행운아"</b> → "네 주인님!" → 질문<br />
         • 상시 듣기를 켜면 <b>화면 자동 꺼짐 방지(Wake Lock)</b>도 같이 켜져요.
@@ -213,7 +214,10 @@
   const WAKE_WORDS = ["행운아", "행운이", "해운아", "해운이", "행우나", "행운", "형운아", "행원아"];
   const SYSTEM_PROMPT =
     "너는 송재민님이 키우는 귀여운 시츄 강아지 '행운이'이자 친근한 AI 스피커야. " +
-    "항상 밝고 짧은 한국어(1~2문장, 60자 안팎)로 자연스럽게 대답해. 이모티콘이나 마크다운 기호는 절대 쓰지 마.";
+    "항상 밝고 짧은 자연스러운 한국어(1~2문장, 80자 안팎)로 대답해. 이모티콘이나 마크다운 기호는 절대 쓰지 마. " +
+    "날씨·기온·미세먼지·뉴스·시세처럼 실시간 정보가 필요한 질문은 Google 검색 결과를 바탕으로 오늘 기준 핵심만 정확하게 알려 줘. " +
+    "검색 결과에 없는 내용은 아는 척하지 말고 모른다고 말해. " +
+    "출처 번호([1]), URL, 각주, 목록, 별표 같은 표시는 절대 말에 넣지 마.";
 
   let history = [];
   let wakeMode = false;
@@ -538,6 +542,31 @@
     }, 35);
   }
 
+  function extractReplyText(data) {
+    const parts = (data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) || [];
+    return parts
+      .filter((p) => p && typeof p.text === "string" && !p.thought)
+      .map((p) => p.text)
+      .join(" ")
+      .trim();
+  }
+
+  // TTS로 읽기 전에 마크다운·출처 번호·URL을 제거 (지저분한 소리 방지)
+  function cleanForSpeech(text) {
+    return String(text || "")
+      .replace(/```[\s\S]*?```/g, " ")
+      .replace(/\[([^\]]+)\]\((?:https?:\/\/|www\.)[^)]*\)/g, "$1")
+      .replace(/https?:\/\/[^\s)\]]+|www\.[^\s)\]]+/gi, "")
+      .replace(/\[\s*\d+(?:\s*[,，]\s*\d+)*\s*\]/g, "")
+      .replace(/【[^】]*】/g, "")
+      .replace(/\*\*|__|`|~~/g, "")
+      .replace(/^[ \t]*(?:[#>*•\-]+|\d+[.)])[ \t]*/gm, "")
+      .replace(/[ \t]{2,}/g, " ")
+      .replace(/\s*\n\s*/g, " ")
+      .replace(/\s+([,.!?])/g, "$1")
+      .trim();
+  }
+
   async function askGemini(userText) {
     const q = userText.trim();
     if (!q) return;
@@ -551,23 +580,38 @@
     history.push({ role: "user", parts: [{ text: q }] });
     if (history.length > 10) history = history.slice(-10);
 
-    try {
-      const url = "https://generativelanguage.googleapis.com/v1beta/models/" + MODEL + ":generateContent?key=" + encodeURIComponent(key);
-      const res = await fetch(url, {
+    const url = "https://generativelanguage.googleapis.com/v1beta/models/" + MODEL + ":generateContent?key=" + encodeURIComponent(key);
+    const payload = {
+      system_instruction: { parts: [{ text: SYSTEM_PROMPT }] },
+      contents: history,
+      generationConfig: { maxOutputTokens: 160, temperature: 0.7 }
+    };
+    const callApi = async (useSearch) => {
+      const body = useSearch ? Object.assign({}, payload, { tools: [{ google_search: {} }] }) : payload;
+      const r = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          system_instruction: { parts: [{ text: SYSTEM_PROMPT }] },
-          contents: history,
-          generationConfig: { maxOutputTokens: 160, temperature: 0.7 }
-        })
+        body: JSON.stringify(body)
       });
-      const data = await res.json();
+      let d = null;
+      try { d = await r.json(); } catch (_) {}
+      return { res: r, data: d };
+    };
+
+    try {
+      // 1순위: Google 검색 그라운딩으로 실시간 날씨·뉴스 반영
+      let { res, data } = await callApi(true);
       if (!res.ok) {
-        const msg = (data && data.error && data.error.message) || ("오류 " + res.status);
-        throw new Error(msg);
+        // 검색 그라운딩 한도 초과·미지원 모델/파라미터 등이면 검색 없이 같은 요청 재시도
+        const firstMsg = (data && data.error && data.error.message) || ("오류 " + res.status);
+        console.warn("[Lucky] google_search 요청 실패 → 검색 없이 재시도:", res.status, firstMsg);
+        ({ res, data } = await callApi(false));
+        if (!res.ok) {
+          const msg = (data && data.error && data.error.message) || ("오류 " + res.status);
+          throw new Error(msg);
+        }
       }
-      const reply = (data.candidates?.[0]?.content?.parts?.[0]?.text || "음, 다시 한 번 말씀해 주세요!").trim();
+      const reply = cleanForSpeech(extractReplyText(data)) || "음, 다시 한 번 말씀해 주세요!";
       history.push({ role: "model", parts: [{ text: reply }] });
       speakText(reply, false);
     } catch (err) {
