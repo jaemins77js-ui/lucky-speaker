@@ -544,7 +544,7 @@
   });
 
   // ══════════════════ v3.6: 무료 실시간 날씨(Open-Meteo) · 뉴스(Google 뉴스 RSS) · 라디오(HTTPS HLS) ══════════════════
-  const WEATHER_INTENT_RE = /(날씨|기온|온도|비\s*오|비오|눈\s*오|눈오|추워|더워|미세먼지|일기예보|우산)/;
+  const WEATHER_INTENT_RE = /(날씨|기온|온도|비\s*오|비오|비\s*와|눈\s*오|눈오|눈\s*와|추워|더워|미세먼지|일기예보|우산)/;
   const NEWS_INTENT_RE = /(뉴스|속보|헤드라인|오늘\s*소식|시사|최신\s*소식)/;
   const DEFAULT_CITY = "김해";
   // 내장 좌표 목록 (기본: 김해 35.2285, 128.8894)
@@ -766,13 +766,17 @@
       jobs.push((async () => {
         let city = detectCity(q);
         let missing = false;
-        if (city && city.lat === null) {
-          try { city = await geocodeCity(city.geocodeName); } catch (_) { city = null; }
-          if (!city) missing = true;
-        }
         if (!city) {
+          // 도시를 따로 말하지 않았으면 기본(김해)으로 조용히 사용
           city = { name: DEFAULT_CITY, lat: 35.2285, lon: 128.8894 };
-          missing = true;
+        } else if (city.lat === null) {
+          const g = await geocodeCity(city.geocodeName).catch(() => null);
+          if (g) {
+            city = g;
+          } else {
+            city = { name: DEFAULT_CITY, lat: 35.2285, lon: 128.8894 };
+            missing = true;
+          }
         }
         cityMissing = missing;
         const w = await fetchWeatherData(city, true);
