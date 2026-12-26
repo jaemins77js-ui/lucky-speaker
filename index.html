@@ -3,9 +3,10 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-<title>행운이 AI 스피커 LIVE v3.1</title>
+<title>행운이 AI 스피커 LIVE v3.2</title>
 <style>
   :root {
+    color-scheme: dark;
     --bg: #12100e;
     --card: rgba(34, 29, 25, 0.90);
     --line: rgba(255, 240, 220, 0.14);
@@ -126,10 +127,44 @@
   .small-btn { min-height: 44px; font-size: 13px; padding: 0 14px; }
   .hint { font-size: 12px; line-height: 1.5; color: var(--muted); }
 
+  /* v3.2 Cute Voice Controls */
+  .voice-box {
+    display: flex; flex-direction: column; gap: 8px;
+    padding-top: 12px; border-top: 1px solid var(--line);
+  }
+  .voice-select {
+    width: 100%; min-height: 44px; padding: 8px 12px;
+    border-radius: 14px; border: 1px solid var(--line);
+    background: rgba(255,255,255,0.06); color: var(--text);
+    font-family: inherit; font-size: 13px;
+  }
+  .slider-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .slider-row label { margin: 0; }
+  .slider-val {
+    min-width: 48px; text-align: right;
+    font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums;
+  }
+  input[type="range"] {
+    width: 100%; height: 28px; margin: 0;
+    accent-color: var(--accent); background: transparent; cursor: pointer;
+  }
+  #btnTestVoice { width: 100%; min-height: 44px; }
+
   /* Fullscreen Speaker Dock Mode */
   body.dock header, body.dock .controls { display: none; }
-  body.dock { justify-content: center; padding: 10px; background: #000; }
+  body.dock { justify-content: center; padding: 10px; background: #000; height: 100dvh; min-height: 0; overflow: hidden; }
+  body.dock .wrap { max-width: none; width: auto; }
   body.dock .stage { width: min(94vw, 82vh, 560px); border-radius: 40px; }
+  /* 가로 모드(데스크 거치대)에서 얼굴이 화면 높이에 맞게 꽉 차도록 */
+  @media (orientation: landscape) {
+    body.dock .stage {
+      height: min(92dvh, 92vw);
+      width: auto;
+      aspect-ratio: 1 / 1;
+      max-width: none;
+      border-radius: 34px;
+    }
+  }
   .dock-hint {
     display: none; position: fixed;
     bottom: calc(14px + env(safe-area-inset-bottom));
@@ -144,7 +179,7 @@
 <body>
 <div class="wrap">
   <header>
-    <h1>행운이 AI 스피커 v3.1</h1>
+    <h1>행운이 AI 스피커 v3.2</h1>
     <div class="status-pill"><span class="dot" id="dot"></span><span id="statusText">대기 중</span></div>
   </header>
 
@@ -180,7 +215,27 @@
         • <b>날씨·최신 뉴스 실시간 검색 지원</b> (Google 검색 연동 · 한도 초과 시 자동으로 검색 없이 대답)<br />
         • <b>"행운아" 상시 듣기</b> 켜고 화면 켜 두면 <b>"행운아"</b> / <b>"행운이"</b> 부를 때 바로 대답해요!<br />
         • 예: <b>"행운아 오늘 저녁 뭐 먹을까?"</b> 또는 <b>"행운아"</b> → "네 주인님!" → 질문<br />
-        • 상시 듣기를 켜면 <b>화면 자동 꺼짐 방지(Wake Lock)</b>도 같이 켜져요.
+        • 상시 듣기를 켜면 <b>화면 자동 꺼짐 방지(Wake Lock)</b>도 같이 켜져요.<br />
+        • 아래 <b>🎀 행운이 목소리</b>에서 목소리·귀여움(음높이)·말속도를 조절할 수 있어요.
+      </div>
+
+      <div class="voice-box">
+        <label for="voiceSelect">🎀 행운이 목소리</label>
+        <select id="voiceSelect" class="voice-select" aria-label="행운이 목소리 선택">
+          <option value="">자동 (한국어 추천)</option>
+        </select>
+        <div class="slider-row">
+          <label for="pitchSlider">귀여움(음높이)</label>
+          <span class="slider-val" id="pitchVal">1.45</span>
+        </div>
+        <input type="range" id="pitchSlider" min="0.8" max="2.0" step="0.05" value="1.45" aria-label="귀여움(음높이)" />
+        <div class="slider-row">
+          <label for="rateSlider">말속도</label>
+          <span class="slider-val" id="rateVal">1.08</span>
+        </div>
+        <input type="range" id="rateSlider" min="0.8" max="1.4" step="0.05" value="1.08" aria-label="말속도" />
+        <button class="small-btn" id="btnTestVoice">🔊 목소리 테스트</button>
+        <div class="hint">목소리·귀여움·말속도는 바꾸면 이 기기 브라우저에 자동 저장돼요.</div>
       </div>
     </div>
   </div>
@@ -208,6 +263,12 @@
   const btnSaveKey = document.getElementById("btnSaveKey");
   const btnClearHistory = document.getElementById("btnClearHistory");
   const keyState = document.getElementById("keyState");
+  const voiceSelect = document.getElementById("voiceSelect");
+  const btnTestVoice = document.getElementById("btnTestVoice");
+  const pitchSlider = document.getElementById("pitchSlider");
+  const rateSlider = document.getElementById("rateSlider");
+  const pitchVal = document.getElementById("pitchVal");
+  const rateVal = document.getElementById("rateVal");
 
   const KEY_STORAGE = "lucky_gemini_api_key";
   const MODEL = "gemini-3.5-flash-lite";
@@ -246,6 +307,155 @@
     keyState.textContent = k ? "키 저장됨 (" + k.slice(0, 6) + "...)" : "키 미입력 (aistudio.google.com/apikey)";
   }
   refreshKeyUI();
+
+  // ── v3.2: 귀여운 목소리 설정 (localStorage 저장) ──
+  const VOICE_URI_KEY = "lucky_voice_uri";
+  const VOICE_PITCH_KEY = "lucky_voice_pitch";
+  const VOICE_RATE_KEY = "lucky_voice_rate";
+  const PITCH_MIN = 0.8, PITCH_MAX = 2.0, PITCH_DEFAULT = 1.45;
+  const RATE_MIN = 0.8, RATE_MAX = 1.4, RATE_DEFAULT = 1.08;
+  const TEST_VOICE_TEXT = "안녕 주인님! 이 목소리 어때요? 귀엽죠?";
+
+  function clampNum(v, lo, hi, fallback) {
+    const n = parseFloat(v);
+    if (!isFinite(n)) return fallback;
+    return Math.min(hi, Math.max(lo, n));
+  }
+  function readStoredNum(key, lo, hi, fallback) {
+    const raw = localStorage.getItem(key);
+    if (raw === null || raw === "") return fallback;
+    return clampNum(raw, lo, hi, fallback);
+  }
+  let voicePitch = readStoredNum(VOICE_PITCH_KEY, PITCH_MIN, PITCH_MAX, PITCH_DEFAULT);
+  let voiceRate = readStoredNum(VOICE_RATE_KEY, RATE_MIN, RATE_MAX, RATE_DEFAULT);
+
+  function getSpeechVoices() {
+    try {
+      if ("speechSynthesis" in window && typeof window.speechSynthesis.getVoices === "function") {
+        return window.speechSynthesis.getVoices() || [];
+      }
+    } catch (_) {}
+    return [];
+  }
+  function voiceKey(v) { return (v && (v.voiceURI || v.name)) || ""; }
+  function isKoVoice(v) { return String((v && v.lang) || "").toLowerCase().startsWith("ko"); }
+  function scoreVoice(v) {
+    const n = String((v && v.name) || "").toLowerCase();
+    const lang = String((v && v.lang) || "").toLowerCase();
+    let s = 0;
+    if (lang.startsWith("ko")) s += 5;
+    if (lang === "ko-kr") s += 3;
+    if (n.includes("google")) s += 6;
+    if (n.includes("samsung") || n.includes("삼성")) s += 5;
+    if (n.includes("lg") || n.includes("엘지")) s += 4;
+    if (/yuna|sora|heami|유나|소라|희미|female|여성/.test(n)) s += 4;
+    if (v && v.localService) s += 1;
+    if (v && v.default) s += 1;
+    return s;
+  }
+  function pickBestKoreanVoice() {
+    const voices = getSpeechVoices();
+    if (!voices.length) return null;
+    const ko = voices.filter(isKoVoice);
+    const pool = ko.length ? ko : voices;
+    let best = null, bestScore = -Infinity;
+    for (let i = 0; i < pool.length; i++) {
+      const sc = scoreVoice(pool[i]);
+      if (sc > bestScore) { bestScore = sc; best = pool[i]; }
+    }
+    return best;
+  }
+  function listHasVoiceKey(list, key) {
+    for (let i = 0; i < list.length; i++) if (voiceKey(list[i]) === key) return true;
+    return false;
+  }
+  function populateVoiceSelect() {
+    const voices = getSpeechVoices();
+    if (!voices.length) return;
+    const prev = voiceSelect.value;
+    const saved = localStorage.getItem(VOICE_URI_KEY);
+    const ko = [], others = [];
+    for (let i = 0; i < voices.length; i++) {
+      if (isKoVoice(voices[i])) ko.push(voices[i]); else others.push(voices[i]);
+    }
+    const ordered = ko.concat(others);
+    const best = pickBestKoreanVoice();
+
+    voiceSelect.innerHTML = "";
+    const autoOpt = document.createElement("option");
+    autoOpt.value = "";
+    autoOpt.textContent = best ? "자동 (추천: " + best.name + ")" : "자동 (한국어 추천)";
+    voiceSelect.appendChild(autoOpt);
+    for (let i = 0; i < ordered.length; i++) {
+      const v = ordered[i];
+      const opt = document.createElement("option");
+      opt.value = voiceKey(v);
+      opt.textContent = v.name + " (" + v.lang + ")";
+      voiceSelect.appendChild(opt);
+    }
+
+    if (prev && listHasVoiceKey(ordered, prev)) {
+      voiceSelect.value = prev;
+    } else if (saved === null) {
+      // 저장된 값이 없으면 사용 가능한 한국어 목소리 중 가장 좋은 걸 자동 선택
+      voiceSelect.value = best ? voiceKey(best) : "";
+      if (best) localStorage.setItem(VOICE_URI_KEY, voiceKey(best));
+    } else if (saved === "") {
+      voiceSelect.value = "";
+    } else if (listHasVoiceKey(ordered, saved)) {
+      voiceSelect.value = saved;
+    } else if (best) {
+      voiceSelect.value = voiceKey(best);
+      localStorage.setItem(VOICE_URI_KEY, voiceKey(best));
+    } else {
+      voiceSelect.value = "";
+    }
+  }
+  function getSelectedVoice() {
+    const voices = getSpeechVoices();
+    const key = voiceSelect.value || "";
+    if (key) {
+      for (let i = 0; i < voices.length; i++) {
+        if (voiceKey(voices[i]) === key) return voices[i];
+      }
+    }
+    return pickBestKoreanVoice();
+  }
+  function syncVoiceUI() {
+    pitchSlider.value = String(voicePitch);
+    rateSlider.value = String(voiceRate);
+    pitchVal.textContent = voicePitch.toFixed(2);
+    rateVal.textContent = voiceRate.toFixed(2);
+  }
+
+  pitchSlider.addEventListener("input", () => {
+    voicePitch = clampNum(pitchSlider.value, PITCH_MIN, PITCH_MAX, PITCH_DEFAULT);
+    pitchVal.textContent = voicePitch.toFixed(2);
+    localStorage.setItem(VOICE_PITCH_KEY, String(voicePitch));
+  });
+  rateSlider.addEventListener("input", () => {
+    voiceRate = clampNum(rateSlider.value, RATE_MIN, RATE_MAX, RATE_DEFAULT);
+    rateVal.textContent = voiceRate.toFixed(2);
+    localStorage.setItem(VOICE_RATE_KEY, String(voiceRate));
+  });
+  voiceSelect.addEventListener("change", () => {
+    localStorage.setItem(VOICE_URI_KEY, voiceSelect.value || "");
+  });
+  btnTestVoice.addEventListener("click", () => {
+    if (voiceSelect.options.length <= 1) populateVoiceSelect();
+    speakText(TEST_VOICE_TEXT);
+  });
+
+  syncVoiceUI();
+  populateVoiceSelect();
+  try {
+    if ("speechSynthesis" in window) {
+      window.speechSynthesis.onvoiceschanged = populateVoiceSelect;
+      if (typeof window.speechSynthesis.addEventListener === "function") {
+        window.speechSynthesis.addEventListener("voiceschanged", populateVoiceSelect);
+      }
+    }
+  } catch (_) {}
 
   btnSaveKey.addEventListener("click", () => {
     const val = apiKeyInput.value.trim();
@@ -499,16 +709,19 @@
     setState("talk", "말하는 중", text);
     triggerBlink(false);
 
-    const estMs = Math.max(1500, Math.min(8500, text.length * 145));
+    const estMs = Math.max(1500, Math.min(8500, (text.length * 145) / voiceRate));
     talkEndAt = performance.now() + estMs;
     talkSeed = Math.random() * 10;
 
     try {
       if ("speechSynthesis" in window) {
+        if (voiceSelect.options.length <= 1) populateVoiceSelect();
         const u = new SpeechSynthesisUtterance(text);
-        u.lang = "ko-KR";
-        u.rate = 1.05;
-        u.pitch = 1.32;
+        const v = getSelectedVoice();
+        u.lang = (v && v.lang) || "ko-KR";
+        if (v) u.voice = v;
+        u.rate = voiceRate;
+        u.pitch = voicePitch;
         u.onend = () => { if (state === "talk") talkEndAt = performance.now() + 80; };
         u.onerror = () => {};
         window.speechSynthesis.speak(u);
@@ -642,8 +855,39 @@
     }
   });
 
+  function enterFullscreen() {
+    try {
+      const el = document.documentElement;
+      if (el && typeof el.requestFullscreen === "function") {
+        const p = el.requestFullscreen();
+        if (p && typeof p.catch === "function") p.catch(() => {});
+      }
+    } catch (_) {}
+  }
+  function exitFullscreen() {
+    try {
+      if (document.fullscreenElement && typeof document.exitFullscreen === "function") {
+        const p = document.exitFullscreen();
+        if (p && typeof p.catch === "function") p.catch(() => {});
+      }
+    } catch (_) {}
+  }
+  function exitDock() {
+    document.body.classList.remove("dock");
+    exitFullscreen();
+  }
+  document.addEventListener("fullscreenchange", () => {
+    // 시스템 뒤로가기 등으로 전체화면을 빠져나오면 도크 모드도 함께 해제
+    if (!document.fullscreenElement && document.body.classList.contains("dock")) {
+      document.body.classList.remove("dock");
+    }
+  });
+
   btnMic.addEventListener("click", startOneShotListen);
-  btnDock.addEventListener("click", () => document.body.classList.add("dock"));
+  btnDock.addEventListener("click", () => {
+    document.body.classList.add("dock");
+    enterFullscreen();
+  });
   btnSend.addEventListener("click", () => {
     const v = textInput.value; textInput.value = ""; askGemini(v);
   });
@@ -657,7 +901,7 @@
   stage.addEventListener("pointerdown", () => {
     const now = performance.now();
     if (document.body.classList.contains("dock")) {
-      if (now - lastTap < 360) document.body.classList.remove("dock");
+      if (now - lastTap < 360) exitDock();
       else startOneShotListen();
     } else {
       triggerBlink(Math.random() < 0.3);
